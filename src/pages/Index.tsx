@@ -18,7 +18,49 @@ const features = [
 
 interface FeaturedEvent { id: string; title: string; description: string | null; event_date: string; cover_url: string | null }
 interface NewsItem { id: string; title: string; slug: string; excerpt: string | null; published_at: string }
-interface Photo { id: string; photo_url: string }
+interface Photo { id: string; photo_url: string; album_id?: string | null }
+
+const shuffle = <T,>(items: T[]): T[] => {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+};
+
+const pickRandomPhotosAcrossAlbums = (allPhotos: Photo[], count = 4): Photo[] => {
+  if (allPhotos.length <= count) return shuffle(allPhotos);
+
+  const byAlbum = new Map<string, Photo[]>();
+  for (const photo of allPhotos) {
+    const key = photo.album_id ?? "__unassigned__";
+    const list = byAlbum.get(key) ?? [];
+    list.push(photo);
+    byAlbum.set(key, list);
+  }
+
+  const albumKeys = shuffle(Array.from(byAlbum.keys()));
+  const picked: Photo[] = [];
+  const leftovers: Photo[] = [];
+
+  for (const key of albumKeys) {
+    const group = shuffle(byAlbum.get(key)!);
+    if (picked.length < count) {
+      picked.push(group[0]);
+      leftovers.push(...group.slice(1));
+    } else {
+      leftovers.push(...group);
+    }
+  }
+
+  if (picked.length < count) {
+    const remaining = shuffle(leftovers);
+    picked.push(...remaining.slice(0, count - picked.length));
+  }
+
+  return shuffle(picked);
+};
 
 const formatRelative = (iso: string) => {
   const diff = Date.now() - new Date(iso).getTime();
@@ -52,8 +94,10 @@ const Index = () => {
         supabase.from("profiles").select("user_id", { count: "exact", head: true }).eq("is_approved", true).not("position", "is", null),
         supabase.from("events").select("id, title, description, event_date, cover_url").eq("is_published", true).gte("event_date", new Date().toISOString()).order("event_date", { ascending: true }).limit(1).maybeSingle(),
         supabase.from("news").select("id, title, slug, excerpt, published_at").eq("is_published", true).order("published_at", { ascending: false }).limit(3),
-        supabase.from("gallery_photos").select("id, photo_url").order("created_at", { ascending: false }).limit(4),
+        supabase.from("gallery_photos").select("id, photo_url, album_id").limit(200),
       ]);
+
+      const allPhotos = (ph.data ?? []) as Photo[];
 
       return {
         stats: {
@@ -64,7 +108,7 @@ const Index = () => {
         },
         featured: (fe.data ?? null) as FeaturedEvent | null,
         news: (ne.data ?? []) as NewsItem[],
-        photos: (ph.data ?? []) as Photo[],
+        photos: pickRandomPhotosAcrossAlbums(allPhotos, 4),
       };
     },
   });
