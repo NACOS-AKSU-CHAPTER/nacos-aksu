@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpen, Calendar, Users, Sparkles, GraduationCap } from "lucide-react";
@@ -79,6 +79,8 @@ const Index = () => {
   const featuredSection = useScrollAnimation();
   const photosSection = useScrollAnimation();
   const ctaSection = useScrollAnimation();
+  const [displayedPhotos, setDisplayedPhotos] = useState<Photo[]>([]);
+  const [momentsHovered, setMomentsHovered] = useState(false);
 
   useEffect(() => {
     document.title = "NACOS AKSU — Department of Computing";
@@ -108,7 +110,7 @@ const Index = () => {
         },
         featured: (fe.data ?? null) as FeaturedEvent | null,
         news: (ne.data ?? []) as NewsItem[],
-        photos: pickRandomPhotosAcrossAlbums(allPhotos, 4),
+        allPhotos,
       };
     },
   });
@@ -116,7 +118,23 @@ const Index = () => {
   const stats = homeData?.stats ?? { members: 0, events: 0, courses: 0, execs: 0 };
   const featured = homeData?.featured ?? null;
   const news = homeData?.news ?? [];
-  const photos = homeData?.photos ?? [];
+  const allPhotos = homeData?.allPhotos ?? [];
+
+  useEffect(() => {
+    if (allPhotos.length > 0) {
+      setDisplayedPhotos(pickRandomPhotosAcrossAlbums(allPhotos, 4));
+    }
+  }, [allPhotos]);
+
+  useEffect(() => {
+    if (allPhotos.length <= 4 || momentsHovered) return;
+    const interval = window.setInterval(() => {
+      setDisplayedPhotos(pickRandomPhotosAcrossAlbums(allPhotos, 4));
+    }, 10_000);
+    return () => window.clearInterval(interval);
+  }, [allPhotos, momentsHovered]);
+
+  const photos = displayedPhotos;
 
   const statCards = [
     { label: "Members", value: stats.members },
@@ -260,14 +278,18 @@ const Index = () => {
               </div>
               <Button asChild variant="ghost" size="sm"><Link to="/gallery">Open gallery <ArrowRight className="h-3.5 w-3.5" /></Link></Button>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div
+              className="grid grid-cols-2 md:grid-cols-4 gap-3"
+              onMouseEnter={() => setMomentsHovered(true)}
+              onMouseLeave={() => setMomentsHovered(false)}
+            >
               {photos.map((p, idx) => (
                 <Link
                   key={p.id}
                   to="/gallery"
                   aria-label={`View community moment ${idx + 1} in gallery`}
-                  className={`aspect-square rounded-xl overflow-hidden shadow-card-soft hover:scale-[1.02] transition-smooth scroll-animate-scale ${photosSection.isVisible ? 'animate-in' : ''}`}
-                  style={{ animationDelay: `${idx * 0.1}s` }}
+                  className={`aspect-square rounded-xl overflow-hidden shadow-card-soft hover:scale-[1.02] transition-smooth animate-fade-in-up ${photosSection.isVisible ? 'animate-in' : ''}`}
+                  style={{ animationDelay: `${idx * 0.08}s` }}
                 >
                   <img src={p.photo_url} alt={`NACOS AKSU community moment ${idx + 1}`} className="h-full w-full object-cover" loading="lazy" />
                 </Link>
