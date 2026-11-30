@@ -18,6 +18,10 @@ const Events = lazy(() => import("./pages/Events.tsx"));
 const NewsDetail = lazy(() => import("./pages/NewsDetail.tsx"));
 const Gallery = lazy(() => import("./pages/Gallery.tsx"));
 const Contact = lazy(() => import("./pages/Contact.tsx"));
+const Archive = lazy(() => import("./pages/archive/Archive.tsx"));
+const ArchiveResults = lazy(() => import("./pages/archive/ArchiveResults.tsx"));
+const ArchiveFilter = lazy(() => import("./pages/archive/ArchiveFilter.tsx"));
+const ArchiveDetail = lazy(() => import("./pages/archive/ArchiveDetail.tsx"));
 const Auth = lazy(() => import("./pages/Auth.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
@@ -38,6 +42,7 @@ const DashUsers = lazy(() => import("./pages/dashboard/Users.tsx"));
 const DashMyProfile = lazy(() => import("./pages/dashboard/MyProfile.tsx"));
 const DashPositions = lazy(() => import("./pages/dashboard/Positions.tsx"));
 const DashQuizzes = lazy(() => import("./pages/dashboard/Quizzes.tsx"));
+const DashProjects = lazy(() => import("./pages/dashboard/Projects.tsx"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -67,6 +72,10 @@ const AppContent = () => {
             <Route path="/about" element={<About />} />
             <Route path="/executives" element={<Executives />} />
             <Route path="/studies" element={<Studies />} />
+            <Route path="/archive" element={<Archive />} />
+            <Route path="/archive/results" element={<ArchiveResults />} />
+            <Route path="/archive/filter" element={<ArchiveFilter />} />
+            <Route path="/archive/projects/:id" element={<ArchiveDetail />} />
             <Route path="/events" element={<Events />} />
             <Route path="/news/:id" element={<NewsDetail />} />
             <Route path="/gallery" element={<Gallery />} />
@@ -90,6 +99,7 @@ const AppContent = () => {
             <Route path="courses" element={<ProtectedRoute requireRoles={["admin", "exec", "course_rep"]}><DashCourses /></ProtectedRoute>} />
             <Route path="quizzes" element={<DashQuizzes />} />
             <Route path="materials" element={<ProtectedRoute requireRoles={["admin", "exec", "course_rep"]}><DashMaterials /></ProtectedRoute>} />
+            <Route path="projects" element={<ProtectedRoute requireRoles={["admin", "exec"]}><DashProjects /></ProtectedRoute>} />
             <Route path="events" element={<ProtectedRoute requireRoles={["admin", "exec"]}><DashEvents /></ProtectedRoute>} />
             <Route path="news" element={<ProtectedRoute requireRoles={["admin", "exec"]}><DashNews /></ProtectedRoute>} />
             <Route path="gallery" element={<ProtectedRoute requireRoles={["admin", "exec"]}><DashGallery /></ProtectedRoute>} />

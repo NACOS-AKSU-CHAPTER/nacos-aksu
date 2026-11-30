@@ -10,6 +10,7 @@ const navItems = [
   { to: "/about", label: "About" },
   { to: "/executives", label: "Executives" },
   { to: "/studies", label: "Studies" },
+  { to: "/archive", label: "Archive" },
   { to: "/events", label: "Events & News" },
   { to: "/gallery", label: "Gallery" },
   { to: "/contact", label: "Contact" },

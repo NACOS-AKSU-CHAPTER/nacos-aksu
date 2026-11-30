@@ -14,6 +14,57 @@ export type Database = {
   }
   public: {
     Tables: {
+      archive_projects: {
+        Row: {
+          abstract: string
+          academic_year: string
+          created_at: string
+          department: string
+          id: string
+          keywords: string[]
+          pdf_path: string | null
+          pdf_url: string | null
+          student: string
+          supervisor: string
+          title: string
+          updated_at: string
+          uploaded_by: string | null
+          year: string
+        }
+        Insert: {
+          abstract: string
+          academic_year: string
+          created_at?: string
+          department: string
+          id?: string
+          keywords?: string[]
+          pdf_path?: string | null
+          pdf_url?: string | null
+          student: string
+          supervisor: string
+          title: string
+          updated_at?: string
+          uploaded_by?: string | null
+          year: string
+        }
+        Update: {
+          abstract?: string
+          academic_year?: string
+          created_at?: string
+          department?: string
+          id?: string
+          keywords?: string[]
+          pdf_path?: string | null
+          pdf_url?: string | null
+          student?: string
+          supervisor?: string
+          title?: string
+          updated_at?: string
+          uploaded_by?: string | null
+          year?: string
+        }
+        Relationships: []
+      }
       calendar_events: {
         Row: {
           category: string

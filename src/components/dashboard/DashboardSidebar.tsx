@@ -14,6 +14,7 @@ import {
   UserCircle,
   Briefcase,
   Award,
+  FolderArchive,
   ArrowLeft,
   type LucideIcon,
 } from "lucide-react";
@@ -58,6 +59,7 @@ export const DashboardSidebar = () => {
     canAccessCalendar,
     canAccessSuggestions,
     canAccessSignups,
+    canAccessArchive,
   } = useAuth();
   const location = useLocation();
 
@@ -75,6 +77,7 @@ export const DashboardSidebar = () => {
         { title: "Courses", url: "/dashboard/courses", icon: BookOpen, show: canAccessCourses },
         { title: "Quizzes", url: "/dashboard/quizzes", icon: Award, show: true },
         { title: "Materials", url: "/dashboard/materials", icon: FileText, show: canAccessMaterials },
+        { title: "Project Archive", url: "/dashboard/projects", icon: FolderArchive, show: canAccessArchive },
       ],
     },
     {

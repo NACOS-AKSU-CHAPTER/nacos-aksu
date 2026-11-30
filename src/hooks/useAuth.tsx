@@ -28,6 +28,7 @@ interface AuthCtx {
   canAccessCalendar: boolean;
   canAccessSuggestions: boolean;
   canAccessSignups: boolean;
+  canAccessArchive: boolean;
 }
 
 const Ctx = createContext<AuthCtx | undefined>(undefined);
@@ -46,6 +47,7 @@ const getPermissions = (position: string | null, isAdmin: boolean, isCourseRep: 
       canAccessCalendar: true,
       canAccessSuggestions: true,
       canAccessSignups: true,
+      canAccessArchive: true,
     };
   }
 
@@ -64,6 +66,7 @@ const getPermissions = (position: string | null, isAdmin: boolean, isCourseRep: 
       canAccessCalendar: false,
       canAccessSuggestions: false,
       canAccessSignups: false,
+      canAccessArchive: false,
     };
   }
 
@@ -83,6 +86,7 @@ const getPermissions = (position: string | null, isAdmin: boolean, isCourseRep: 
       canAccessCalendar: true,
       canAccessSuggestions: true,
       canAccessSignups: true,
+      canAccessArchive: true,
     };
   }
 
@@ -99,6 +103,7 @@ const getPermissions = (position: string | null, isAdmin: boolean, isCourseRep: 
       canAccessCalendar: false,
       canAccessSuggestions: true,
       canAccessSignups: false,
+      canAccessArchive: true,
     };
   }
 
@@ -115,6 +120,7 @@ const getPermissions = (position: string | null, isAdmin: boolean, isCourseRep: 
       canAccessCalendar: true,
       canAccessSuggestions: false,
       canAccessSignups: false,
+      canAccessArchive: true,
     };
   }
 
@@ -137,6 +143,7 @@ const getPermissions = (position: string | null, isAdmin: boolean, isCourseRep: 
       canAccessCalendar: true,
       canAccessSuggestions: false,
       canAccessSignups: false,
+      canAccessArchive: false,
     };
   }
 
@@ -153,6 +160,7 @@ const getPermissions = (position: string | null, isAdmin: boolean, isCourseRep: 
       canAccessCalendar: true,
       canAccessSuggestions: false,
       canAccessSignups: false,
+      canAccessArchive: false,
     };
   }
 
@@ -169,6 +177,7 @@ const getPermissions = (position: string | null, isAdmin: boolean, isCourseRep: 
       canAccessCalendar: false,
       canAccessSuggestions: true,
       canAccessSignups: true,
+      canAccessArchive: false,
     };
   }
 
@@ -185,6 +194,7 @@ const getPermissions = (position: string | null, isAdmin: boolean, isCourseRep: 
       canAccessCalendar: false,
       canAccessSuggestions: false,
       canAccessSignups: true,
+      canAccessArchive: false,
     };
   }
 
@@ -200,6 +210,7 @@ const getPermissions = (position: string | null, isAdmin: boolean, isCourseRep: 
     canAccessCalendar: false,
     canAccessSuggestions: false,
     canAccessSignups: false,
+    canAccessArchive: false,
   };
 };
 
