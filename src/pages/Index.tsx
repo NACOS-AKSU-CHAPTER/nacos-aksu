@@ -160,7 +160,7 @@ const Index = () => {
                 Where computing students <span className="text-accent">build, learn,</span> and lead.
               </h1>
               <p className="mt-6 text-lg md:text-xl opacity-85 max-w-2xl leading-relaxed">
-                Department of Computer Sciences.
+                Department of Computer Science.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button asChild variant="hero" size="lg"><Link to="/contact">Join NACOS <ArrowRight className="h-4 w-4" /></Link></Button>
