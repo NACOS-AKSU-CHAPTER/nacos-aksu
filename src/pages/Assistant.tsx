@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  BookOpen,
   Bot,
   CheckSquare,
   FileText,
@@ -31,6 +30,7 @@ import {
 } from "@/lib/assistant";
 import { FlashcardDeck } from "@/components/assistant/FlashcardDeck";
 import { StudyQuizCard } from "@/components/assistant/StudyQuizCard";
+import { MarkdownMessage } from "@/components/assistant/MarkdownMessage";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -48,11 +48,29 @@ interface MaterialOption {
   description: string | null;
 }
 
-const STARTER_PROMPTS = [
-  "What is NACOS AKSU and how do I join?",
-  "Who are the current NACOS AKSU executives?",
-  "Teach me this course using a real-world scenario",
-  "Drill me verbatim on my lecturer's definitions",
+type WorkspaceTab = "chat" | "flashcards" | "quiz";
+
+const QUICK_PROMPTS: Array<{ label: string; mode: AssistantMode; prompt: string }> = [
+  {
+    label: "Who are the NACOS executives?",
+    mode: "chat",
+    prompt: "Who are the current NACOS AKSU executives?",
+  },
+  {
+    label: "Walk me through this topic",
+    mode: "study_explain",
+    prompt: "Teach me this course/material step-by-step using real-world scenarios.",
+  },
+  {
+    label: "Create flashcards",
+    mode: "study_flashcards",
+    prompt: "Generate flashcards for this course.",
+  },
+  {
+    label: "Quiz me",
+    mode: "study_quiz",
+    prompt: "Create an end-of-session quiz.",
+  },
 ];
 
 const Assistant = () => {
@@ -68,11 +86,12 @@ const Assistant = () => {
   const [realWorldScenarios, setRealWorldScenarios] = useState(true);
   const [verbatimMode, setVerbatimMode] = useState(false);
 
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("chat");
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
       content:
-        "Hi! I'm **NACOS AI**. Ask me anything about **NACOS AKSU**, or pick a course & material on the left to study with **real-world scenarios**, **flashcards**, **verbatim lecturer recall**, and an **end-of-session quiz**.",
+        "Hi! I'm **NACOS AI**. Ask me anything about **NACOS AKSU**, or pick a course on the left to study with real-world scenarios, flashcards, verbatim lecturer recall, and an end-of-session quiz.",
     },
   ]);
   const [input, setInput] = useState("");
@@ -115,8 +134,10 @@ const Assistant = () => {
   }, [selectedCourseId]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+    if (activeTab === "chat") {
+      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, loading, activeTab]);
 
   const toggleMaterial = (id: string) => {
     setSelectedMaterialIds((prev) =>
@@ -150,7 +171,7 @@ const Assistant = () => {
       ? [...messages, { role: "user", content: userContent }]
       : messages;
 
-    if (userContent) {
+    if (userContent && (mode === "chat" || mode === "study_explain")) {
       setMessages(nextMessages);
       if (!promptText) setInput("");
     }
@@ -180,30 +201,28 @@ const Assistant = () => {
 
     if (mode === "study_flashcards" && res.data && "flashcards" in res.data) {
       setActiveDeck(res.data);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: `Generated **${res.data && "flashcards" in res.data ? res.data.flashcards.length : 0} flashcards** below! Flip through them, then take the end-of-session quiz when ready.`,
-        },
-      ]);
+      setActiveTab("flashcards");
       return;
     }
 
     if (mode === "study_quiz" && res.data && "questions" in res.data) {
       setActiveQuiz(res.data);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "Your **end-of-session quiz** is ready below. Give it a shot!",
-        },
-      ]);
+      setActiveTab("quiz");
       return;
     }
 
     if (res.reply) {
+      setActiveTab("chat");
       setMessages((prev) => [...prev, { role: "assistant", content: res.reply! }]);
+    }
+  };
+
+  const handleTabClick = (tab: WorkspaceTab) => {
+    setActiveTab(tab);
+    if (tab === "flashcards" && !activeDeck && !loading) {
+      runAssistant("study_flashcards", "Generate flashcards for this course.");
+    } else if (tab === "quiz" && !activeQuiz && !loading) {
+      runAssistant("study_quiz", "Create an end-of-session quiz.");
     }
   };
 
@@ -222,21 +241,21 @@ const Assistant = () => {
               <p className="font-semibold text-destructive">OpenRouter API Key Required</p>
               <p className="text-muted-foreground mt-1">
                 Deploy the <code className="font-mono">nacos-assistant</code> Edge Function and set{" "}
-                <code className="font-mono">OPENROUTER_API_KEY</code> in Supabase secrets (`npx supabase secrets set OPENROUTER_API_KEY=...`).
+                <code className="font-mono">OPENROUTER_API_KEY</code> in Supabase secrets.
               </p>
             </Card>
           )}
 
           <div className="grid lg:grid-cols-12 gap-6 items-start">
-            {/* Left Study Setup Panel */}
+            {/* Left Study Context Sidebar */}
             <Card className="lg:col-span-4 p-5 border-border shadow-card-soft space-y-5 lg:sticky lg:top-20">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <div className="h-9 w-9 rounded-lg bg-accent-soft text-accent flex items-center justify-center">
                   <GraduationCap className="h-5 w-5" />
                 </div>
                 <div>
                   <h2 className="font-display font-bold text-base">Study Context</h2>
-                  <p className="text-xs text-muted-foreground">Optional — pick a course or paste notes</p>
+                  <p className="text-xs text-muted-foreground">Select a course or paste notes</p>
                 </div>
               </div>
 
@@ -291,7 +310,7 @@ const Assistant = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Lecturer Notes / Handout Text
+                    Lecturer Notes / Handout
                   </Label>
                   <button
                     type="button"
@@ -309,15 +328,15 @@ const Assistant = () => {
                   />
                 </div>
                 <Textarea
-                  rows={4}
+                  rows={5}
                   value={customNotes}
                   onChange={(e) => setCustomNotes(e.target.value)}
-                  placeholder="Paste key definitions or paragraphs from your lecturer's handout here (especially helpful for Verbatim Mode)..."
+                  placeholder="Paste key definitions or sections from your lecturer's handout here (great for Verbatim Mode)..."
                   className="text-xs resize-none"
                 />
               </div>
 
-              <div className="space-y-3 pt-1 border-t border-border/60">
+              <div className="space-y-3.5 pt-2 border-t border-border/60">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <Label htmlFor="scenarios-toggle" className="text-sm font-medium cursor-pointer">
@@ -350,153 +369,230 @@ const Assistant = () => {
                   />
                 </div>
               </div>
-
-              <div className="grid gap-2 pt-2 border-t border-border/60">
-                <Button
-                  type="button"
-                  variant="default"
-                  disabled={loading}
-                  onClick={() =>
-                    runAssistant(
-                      "study_explain",
-                      "Teach me this course/material step-by-step using real-world scenarios."
-                    )
-                  }
-                  className="justify-start"
-                >
-                  <BookOpen className="h-4 w-4 mr-2" /> Explain with Scenarios
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={loading}
-                  onClick={() => runAssistant("study_flashcards", "Generate flashcards for this course.")}
-                  className="justify-start"
-                >
-                  <Layers className="h-4 w-4 mr-2" /> Generate Flashcards
-                </Button>
-                <Button
-                  type="button"
-                  variant="hero"
-                  disabled={loading}
-                  onClick={() => runAssistant("study_quiz", "Create an end-of-session quiz.")}
-                  className="justify-start"
-                >
-                  <CheckSquare className="h-4 w-4 mr-2" /> Take End-of-Session Quiz
-                </Button>
-              </div>
             </Card>
 
-            {/* Right Interactive Chat + Study Deck/Quiz Area */}
-            <div className="lg:col-span-8 space-y-6">
-              <Card className="border-border shadow-card-soft flex flex-col h-[540px]">
-                <div className="px-5 py-3.5 border-b border-border/60 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Bot className="h-5 w-5 text-accent" />
-                    <span className="font-display font-semibold text-sm">NACOS AI Tutor</span>
+            {/* Right Interactive Workspace */}
+            <div className="lg:col-span-8 space-y-4">
+              <Card className="border-border shadow-card-soft flex flex-col min-h-[580px]">
+                {/* Top Segmented Workspace Header */}
+                <div className="px-4 sm:px-5 py-3 border-b border-border/60 flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-1 rounded-full bg-secondary/70 p-1 border border-border/60">
+                    <button
+                      type="button"
+                      onClick={() => handleTabClick("chat")}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all",
+                        activeTab === "chat"
+                          ? "bg-background text-primary shadow-sm font-semibold"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" /> Tutor Chat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleTabClick("flashcards")}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all",
+                        activeTab === "flashcards"
+                          ? "bg-background text-primary shadow-sm font-semibold"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <Layers className="h-3.5 w-3.5" /> Flashcards
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleTabClick("quiz")}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all",
+                        activeTab === "quiz"
+                          ? "bg-background text-primary shadow-sm font-semibold"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <CheckSquare className="h-3.5 w-3.5" /> Quiz
+                    </button>
                   </div>
+
                   <div className="flex items-center gap-1.5">
                     {realWorldScenarios && (
                       <Badge variant="secondary" className="text-[11px]">
-                        Scenarios On
+                        Scenarios
                       </Badge>
                     )}
                     {verbatimMode && (
                       <Badge className="bg-primary text-primary-foreground text-[11px]">
-                        Verbatim Mode
+                        Verbatim
                       </Badge>
                     )}
                   </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                  {messages.map((msg, idx) => (
-                    <div
-                      key={idx}
-                      className={cn(
-                        "flex gap-3",
-                        msg.role === "user" ? "justify-end" : "justify-start"
+                {activeTab === "chat" && (
+                  <>
+                    <div className="flex-1 overflow-y-auto p-5 space-y-4 max-h-[440px]">
+                      {messages.map((msg, idx) => (
+                        <div
+                          key={idx}
+                          className={cn(
+                            "flex gap-3",
+                            msg.role === "user" ? "justify-end" : "justify-start"
+                          )}
+                        >
+                          {msg.role === "assistant" && (
+                            <div className="h-7 w-7 rounded-full bg-accent-soft text-accent flex items-center justify-center shrink-0 mt-0.5">
+                              <Bot className="h-3.5 w-3.5" />
+                            </div>
+                          )}
+                          <div
+                            className={cn(
+                              "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed",
+                              msg.role === "user"
+                                ? "bg-primary text-primary-foreground rounded-br-sm whitespace-pre-wrap"
+                                : "bg-secondary/60 text-foreground rounded-bl-sm border border-border/50"
+                            )}
+                          >
+                            {msg.role === "user" ? (
+                              msg.content
+                            ) : (
+                              <MarkdownMessage content={msg.content} />
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                      {loading && (
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Loader2 className="h-4 w-4 animate-spin text-accent" />
+                          Thinking...
+                        </div>
                       )}
-                    >
-                      <div
-                        className={cn(
-                          "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap",
-                          msg.role === "user"
-                            ? "bg-primary text-primary-foreground rounded-br-sm"
-                            : "bg-secondary/60 text-foreground rounded-bl-sm border border-border/50"
-                        )}
-                      >
-                        {msg.content}
-                      </div>
+                      <div ref={chatEndRef} />
                     </div>
-                  ))}
-                  {loading && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin text-accent" />
-                      Thinking...
+
+                    <div className="px-4 py-2 border-t border-border/50 flex flex-wrap gap-1.5 bg-secondary/20">
+                      {QUICK_PROMPTS.map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          disabled={loading}
+                          onClick={() => runAssistant(item.mode, item.prompt)}
+                          className="text-[11px] px-2.5 py-1 rounded-full border border-border bg-background hover:border-accent hover:text-primary transition-colors"
+                        >
+                          <Sparkles className="h-3 w-3 inline mr-1 text-accent" />
+                          {item.label}
+                        </button>
+                      ))}
                     </div>
-                  )}
-                  <div ref={chatEndRef} />
-                </div>
 
-                <div className="px-4 py-2 border-t border-border/50 flex flex-wrap gap-1.5 bg-secondary/20">
-                  {STARTER_PROMPTS.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => runAssistant("chat", prompt)}
-                      className="text-[11px] px-2.5 py-1 rounded-full border border-border bg-background hover:border-accent hover:text-primary transition-colors"
-                    >
-                      <Sparkles className="h-3 w-3 inline mr-1 text-accent" />
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    runAssistant("chat");
-                  }}
-                  className="p-3 border-t border-border flex gap-2"
-                >
-                  <Textarea
-                    rows={1}
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
+                    <form
+                      onSubmit={(e) => {
                         e.preventDefault();
                         runAssistant("chat");
-                      }
-                    }}
-                    placeholder="Ask about NACOS AKSU, or ask to study a topic..."
-                    className="min-h-[42px] max-h-28 resize-none text-sm"
-                  />
-                  <Button type="submit" variant="hero" disabled={loading || !input.trim()} className="shrink-0">
-                    <Send className="h-4 w-4" />
-                  </Button>
-                </form>
+                      }}
+                      className="p-3 border-t border-border flex gap-2"
+                    >
+                      <Textarea
+                        rows={1}
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            runAssistant("chat");
+                          }
+                        }}
+                        placeholder="Ask about NACOS AKSU, or tell me what topic you want to study..."
+                        className="min-h-[42px] max-h-28 resize-none text-sm"
+                      />
+                      <Button
+                        type="submit"
+                        variant="hero"
+                        disabled={loading || !input.trim()}
+                        className="shrink-0"
+                      >
+                        <Send className="h-4 w-4" />
+                      </Button>
+                    </form>
+                  </>
+                )}
+
+                {activeTab === "flashcards" && (
+                  <div className="p-5 flex-1">
+                    {loading && !activeDeck ? (
+                      <div className="h-64 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                        <Loader2 className="h-5 w-5 animate-spin text-accent" />
+                        Building your flashcard deck...
+                      </div>
+                    ) : activeDeck ? (
+                      <div className="space-y-3">
+                        <div className="flex justify-end">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={loading}
+                            onClick={() => runAssistant("study_flashcards", "Regenerate flashcards.")}
+                          >
+                            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
+                            Regenerate Deck
+                          </Button>
+                        </div>
+                        <FlashcardDeck
+                          deck={activeDeck}
+                          onStartQuiz={() => handleTabClick("quiz")}
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-64 flex flex-col items-center justify-center gap-3 text-center">
+                        <p className="text-sm text-muted-foreground max-w-sm">
+                          Select a course or paste your notes on the left, then generate a flashcard deck.
+                        </p>
+                        <Button
+                          type="button"
+                          variant="hero"
+                          disabled={loading}
+                          onClick={() => runAssistant("study_flashcards", "Generate flashcards.")}
+                        >
+                          Generate Flashcards
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === "quiz" && (
+                  <div className="p-5 flex-1">
+                    {loading && !activeQuiz ? (
+                      <div className="h-64 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                        <Loader2 className="h-5 w-5 animate-spin text-accent" />
+                        Preparing your quiz...
+                      </div>
+                    ) : activeQuiz ? (
+                      <StudyQuizCard
+                        quiz={activeQuiz}
+                        onGenerateNew={() =>
+                          runAssistant("study_quiz", "Generate a fresh set of quiz questions.")
+                        }
+                      />
+                    ) : (
+                      <div className="h-64 flex flex-col items-center justify-center gap-3 text-center">
+                        <p className="text-sm text-muted-foreground max-w-sm">
+                          Ready to test yourself? Generate a quiz based on your selected course or notes.
+                        </p>
+                        <Button
+                          type="button"
+                          variant="hero"
+                          disabled={loading}
+                          onClick={() => runAssistant("study_quiz", "Create an end-of-session quiz.")}
+                        >
+                          Start Quiz
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </Card>
-
-              {activeDeck && (
-                <FlashcardDeck
-                  deck={activeDeck}
-                  onStartQuiz={() =>
-                    runAssistant("study_quiz", "Quiz me on the flashcards I just studied.")
-                  }
-                />
-              )}
-
-              {activeQuiz && (
-                <StudyQuizCard
-                  quiz={activeQuiz}
-                  onGenerateNew={() =>
-                    runAssistant("study_quiz", "Generate a fresh set of quiz questions on this topic.")
-                  }
-                />
-              )}
             </div>
           </div>
         </div>

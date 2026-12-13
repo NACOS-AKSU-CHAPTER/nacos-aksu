@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { HeroLogoParticles } from "@/components/hero/HeroLogoParticles";
+import { WaveMeshPattern } from "@/components/layout/WaveMeshPattern";
 import heroBg from "@/assets/hero-bg.jpg";
 
 const features = [
@@ -301,12 +302,15 @@ const Index = () => {
 
       <section className="py-20">
         <div className="container mx-auto container-px">
-          <div ref={ctaSection.ref} className={`rounded-2xl gradient-hero text-primary-foreground p-10 md:p-16 text-center shadow-elegant scroll-animate-scale ${ctaSection.isVisible ? 'animate-in' : ''}`}>
-            <h2 className="font-display text-3xl md:text-4xl font-bold max-w-2xl mx-auto text-balance">Ready to be part of something bigger?</h2>
-            <p className="mt-4 opacity-85 max-w-xl mx-auto">Join hundreds of computing students learning, building, and shaping the future of tech at AKSU.</p>
-            <div className="mt-8 flex flex-wrap gap-3 justify-center">
-              <Button asChild variant="hero" size="lg"><Link to="/contact">Become a Member</Link></Button>
-              <Button asChild variant="outlineLight" size="lg"><Link to="/about">Learn About Us</Link></Button>
+          <div ref={ctaSection.ref} className={`relative overflow-hidden rounded-2xl gradient-hero text-primary-foreground p-10 md:p-16 text-center shadow-elegant scroll-animate-scale ${ctaSection.isVisible ? 'animate-in' : ''}`}>
+            <WaveMeshPattern />
+            <div className="relative z-10">
+              <h2 className="font-display text-3xl md:text-4xl font-bold max-w-2xl mx-auto text-balance">Ready to be part of something bigger?</h2>
+              <p className="mt-4 opacity-85 max-w-xl mx-auto">Join hundreds of computing students learning, building, and shaping the future of tech at AKSU.</p>
+              <div className="mt-8 flex flex-wrap gap-3 justify-center">
+                <Button asChild variant="hero" size="lg"><Link to="/contact">Become a Member</Link></Button>
+                <Button asChild variant="outlineLight" size="lg"><Link to="/about">Learn About Us</Link></Button>
+              </div>
             </div>
           </div>
         </div>

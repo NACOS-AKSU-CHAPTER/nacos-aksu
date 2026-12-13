@@ -4,6 +4,7 @@ import { ArrowUpRight, Bot, Loader2, Send, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { invokeNacosAssistant, type ChatMessage } from "@/lib/assistant";
+import { MarkdownMessage } from "@/components/assistant/MarkdownMessage";
 import { cn } from "@/lib/utils";
 
 const QUICK_ASKS = [
@@ -109,13 +110,13 @@ export const FloatingAssistant = () => {
               >
                 <div
                   className={cn(
-                    "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap",
+                    "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed",
                     m.role === "user"
-                      ? "bg-primary text-primary-foreground rounded-br-sm"
+                      ? "bg-primary text-primary-foreground rounded-br-sm whitespace-pre-wrap"
                       : "bg-secondary/70 text-foreground rounded-bl-sm border border-border/50"
                   )}
                 >
-                  {m.content}
+                  {m.role === "user" ? m.content : <MarkdownMessage content={m.content} />}
                 </div>
               </div>
             ))}

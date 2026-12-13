@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -79,7 +80,7 @@ async function tryFetchMaterialText(url: string): Promise<string> {
   }
 }
 
-serve(async (req) => {
+serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -117,9 +118,10 @@ serve(async (req) => {
     const [execsRes, eventsRes, newsRes, coursesRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("full_name, position, level")
+        .select("display_name, position")
         .eq("is_approved", true)
         .not("position", "is", null)
+        .order("display_order", { ascending: true })
         .limit(20),
       supabase
         .from("events")
@@ -183,20 +185,30 @@ serve(async (req) => {
       }
     }
 
+    const execsList = (execsRes.data ?? [])
+      .map((e) => `${e.display_name || "Executive"} — ${e.position}`)
+      .join("; ");
+    const eventsList = (eventsRes.data ?? [])
+      .map((ev) => `${ev.title} (${new Date(ev.event_date).toDateString()}${ev.location ? `, ${ev.location}` : ""})`)
+      .join("; ");
+    const newsList = (newsRes.data ?? [])
+      .map((n) => `${n.title}${n.excerpt ? `: ${n.excerpt}` : ""}`)
+      .join("; ");
+
     const nacosContext = `
 NACOS AKSU Official Context:
 - Organization: Nigeria Association of Computing Students (NACOS), Akwa Ibom State University (AKSU) Chapter, Department of Computer Science, Faculty of Computing & Information Technology, Ikot Akpaden.
 - Contact Email: nacos@aksu.edu.ng
-- Website Features: Studies Hub (/studies) for 100-400 level courses & materials, Events & News (/events), Executives (/executives), Gallery (/gallery), Contact & Membership Signup + Anonymous Suggestion Box (/contact), Student Portal & Quizzes (/dashboard).
-- Current Approved Executives: ${JSON.stringify(execsRes.data ?? [])}
-- Upcoming Events: ${JSON.stringify(eventsRes.data ?? [])}
-- Latest News: ${JSON.stringify(newsRes.data ?? [])}
-- Available Courses Summary: ${(coursesRes.data ?? []).map((c) => `${c.code} (${c.title}, ${c.level}L)`).join(", ")}
+- Website Pages: Studies Hub (/studies) for 100-400 level courses & materials, Events & News (/events), Executives (/executives), Gallery (/gallery), Contact & Membership Signup + Anonymous Suggestion Box (/contact), Student Portal & Quizzes (/dashboard).
+- Current Approved Executives: ${execsList || "None listed yet (direct students to the Executives page at /executives)."}
+- Upcoming Events: ${eventsList || "No upcoming events are currently on the calendar (recent news may still have announcements)."}
+- Latest News: ${newsList || "No recent news items."}
+- Available Courses: ${(coursesRes.data ?? []).map((c) => `${c.code} (${c.title}, ${c.level}L)`).join(", ") || "See /studies"}
 `.trim();
 
     const styleRules = [
-      "You are NACOS AI, the friendly, sharp academic & campus assistant for NACOS AKSU (Department of Computer Science, Akwa Ibom State University).",
-      "Be accurate, encouraging, and concise. Use clean Markdown formatting.",
+      "You are NACOS AI, the warm, knowledgeable academic and campus assistant for NACOS AKSU (Department of Computer Science, Akwa Ibom State University).",
+      "TONE & FORMATTING: Sound natural, clear, and helpful — like a sharp senior student or academic advisor. NEVER mention JSON, arrays, `[]`, 'the data we have access to', 'system feed', or internal database fields. If something has no entries yet, say so naturally in plain English and point them to the relevant page.",
       realWorldScenarios
         ? "TEACHING STYLE — REAL-WORLD SCENARIOS: Whenever explaining a computing or course concept, anchor it with a concrete, relatable real-world scenario (e.g., banking apps, school portals, POS systems, traffic routing, WhatsApp messaging, etc.) before or alongside the technical breakdown."
         : "Keep explanations clear, structured, and direct.",
