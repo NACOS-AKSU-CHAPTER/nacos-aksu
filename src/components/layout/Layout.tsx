@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
+import { FloatingAssistant } from "@/components/assistant/FloatingAssistant";
 
 export const Layout = () => {
   const location = useLocation();
@@ -25,6 +26,7 @@ export const Layout = () => {
         </div>
       </main>
       <Footer />
+      <FloatingAssistant />
     </div>
   );
 };

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Search, FileText, Download, BookOpen, Loader2, ExternalLink } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Search, FileText, Download, BookOpen, Loader2, ExternalLink, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -196,10 +197,19 @@ const Studies = () => {
 
       <Dialog open={!!openCourse} onOpenChange={(v) => !v && setOpenCourse(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <div className="mb-3">
-            <p className="text-xs font-semibold text-accent uppercase tracking-wider">{openCourse?.code}</p>
-            <h2 className="font-display text-xl font-bold">{openCourse?.title}</h2>
-            {openCourse?.description && <p className="text-sm text-muted-foreground mt-1">{openCourse.description}</p>}
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-accent uppercase tracking-wider">{openCourse?.code}</p>
+              <h2 className="font-display text-xl font-bold">{openCourse?.title}</h2>
+              {openCourse?.description && <p className="text-sm text-muted-foreground mt-1">{openCourse.description}</p>}
+            </div>
+            {openCourse && (
+              <Button asChild size="sm" variant="hero">
+                <Link to={`/assistant?course=${openCourse.id}`}>
+                  <Sparkles className="h-3.5 w-3.5 mr-1.5" /> Study with AI
+                </Link>
+              </Button>
+            )}
           </div>
           {matLoading ? (
             <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>

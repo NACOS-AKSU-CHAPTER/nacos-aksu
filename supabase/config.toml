@@ -1,1 +1,4 @@
-project_id = "fuykdbkxztjprqcjjnxg"
+project_id = "mnwefpnrifgzqsrpmxge"
+
+[functions.nacos-assistant]
+verify_jwt = false

@@ -18,6 +18,7 @@ const Events = lazy(() => import("./pages/Events.tsx"));
 const NewsDetail = lazy(() => import("./pages/NewsDetail.tsx"));
 const Gallery = lazy(() => import("./pages/Gallery.tsx"));
 const Contact = lazy(() => import("./pages/Contact.tsx"));
+const Assistant = lazy(() => import("./pages/Assistant.tsx"));
 const Archive = lazy(() => import("./pages/archive/Archive.tsx"));
 const ArchiveResults = lazy(() => import("./pages/archive/ArchiveResults.tsx"));
 const ArchiveFilter = lazy(() => import("./pages/archive/ArchiveFilter.tsx"));
@@ -80,6 +81,7 @@ const AppContent = () => {
             <Route path="/news/:id" element={<NewsDetail />} />
             <Route path="/gallery" element={<Gallery />} />
             <Route path="/contact" element={<Contact />} />
+            <Route path="/assistant" element={<Assistant />} />
           </Route>
           <Route path="/auth" element={<Auth />} />
           <Route path="/exco/auth" element={<Auth />} />
