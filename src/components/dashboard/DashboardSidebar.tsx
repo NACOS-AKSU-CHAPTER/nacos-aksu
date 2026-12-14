@@ -70,6 +70,7 @@ export const DashboardSidebar = () => {
       items: [
         { title: "Overview", url: "/dashboard", icon: LayoutDashboard, show: true },
         { title: "My Profile", url: "/dashboard/profile", icon: UserCircle, show: true },
+        { title: "My Manifesto", url: "/dashboard/manifesto", icon: FileText, show: true },
       ],
     },
     {

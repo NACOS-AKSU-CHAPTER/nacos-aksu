@@ -2,17 +2,21 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
+  CheckCircle2,
+  Circle,
+  Clock,
   Compass,
   FileText,
+  Instagram,
+  Linkedin,
   Loader2,
   Mail,
   MessageCircle,
   Quote,
   Search,
+  Share2,
   Sparkles,
-  Linkedin,
   Twitter,
-  Instagram,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card } from "@/components/ui/card";
@@ -22,11 +26,14 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  getManifestoProgress,
   resolveExecutiveManifesto,
   sortExecutives,
   type ExecutiveWithManifesto,
+  type PillarStatus,
 } from "@/lib/manifestos";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 const initials = (name: string | null) =>
   (name ?? "?")
@@ -57,10 +64,39 @@ function matchesOfficeGroup(position: string | null, group: OfficeGroup): boolea
     return p.includes("software") || p.includes("tech") || p.includes("academic");
   }
   if (group === "ops") {
-    return p.includes("financ") || p.includes("treasurer") || p.includes("information") || p.includes("pro") || p.includes("p.r.o") || p.includes("public");
+    return (
+      p.includes("financ") ||
+      p.includes("treasurer") ||
+      p.includes("information") ||
+      p.includes("pro") ||
+      p.includes("p.r.o") ||
+      p.includes("public")
+    );
   }
   return p.includes("welfare") || p.includes("social") || p.includes("sport") || p.includes("women");
 }
+
+const StatusBadge = ({ status }: { status: PillarStatus }) => {
+  if (status === "completed") {
+    return (
+      <Badge className="bg-accent-soft text-primary border-0 text-[10px] font-semibold gap-1">
+        <CheckCircle2 className="h-3 w-3 text-accent" /> Done
+      </Badge>
+    );
+  }
+  if (status === "in_progress") {
+    return (
+      <Badge variant="secondary" className="text-[10px] font-semibold gap-1">
+        <Clock className="h-3 w-3 text-amber-500" /> In Progress
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="outline" className="text-[10px] text-muted-foreground gap-1">
+      <Circle className="h-3 w-3" /> Planned
+    </Badge>
+  );
+};
 
 const Manifestos = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -73,8 +109,6 @@ const Manifestos = () => {
   useEffect(() => {
     document.title = "Executive Manifestos — NACOS AKSU";
     (async () => {
-      // Query manifesto columns if migrated, with graceful fallback to base columns
-      let data: ExecutiveWithManifesto[] | null = null;
       const fullRes = await supabase
         .from("profiles")
         .select(
@@ -83,34 +117,20 @@ const Manifestos = () => {
         .eq("is_approved", true)
         .not("position", "is", null);
 
-      if (fullRes.error) {
-        const baseRes = await supabase
-          .from("profiles")
-          .select(
-            "user_id, display_name, bio, position, photo_url, email_public, whatsapp, twitter, linkedin, instagram, display_order"
-          )
-          .eq("is_approved", true)
-          .not("position", "is", null);
-        data = ((baseRes.data ?? []) as Omit<
-          ExecutiveWithManifesto,
-          "manifesto_quote" | "manifesto_vision" | "manifesto_pillars"
-        >[]).map((item) => ({
-          ...item,
-          manifesto_quote: null,
-          manifesto_vision: null,
-          manifesto_pillars: null,
-        }));
-      } else {
-        data = (fullRes.data ?? []) as unknown as ExecutiveWithManifesto[];
-      }
+      const data = fullRes.error
+        ? []
+        : ((fullRes.data ?? []) as unknown as ExecutiveWithManifesto[]);
 
-      const sorted = data.sort(sortExecutives);
-      setList(sorted);
+      const published = data
+        .filter((e) => resolveExecutiveManifesto(e) !== null)
+        .sort(sortExecutives);
+
+      setList(published);
       setLoading(false);
 
       const execParam = searchParams.get("exec");
       if (execParam) {
-        const found = sorted.find((e) => e.user_id === execParam);
+        const found = published.find((e) => e.user_id === execParam);
         if (found) setSelectedExec(found);
       }
     })();
@@ -122,6 +142,7 @@ const Manifestos = () => {
       if (!matchesOfficeGroup(e.position, officeGroup)) return false;
       if (!q) return true;
       const m = resolveExecutiveManifesto(e);
+      if (!m) return false;
       return (
         (e.display_name ?? "").toLowerCase().includes(q) ||
         (e.position ?? "").toLowerCase().includes(q) ||
@@ -157,14 +178,27 @@ const Manifestos = () => {
     }
   };
 
+  const copyPortfolioLink = async (userId: string) => {
+    const url = `${window.location.origin}/executives/manifestos?exec=${userId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Portfolio link copied to clipboard");
+    } catch {
+      toast.error("Could not copy link");
+    }
+  };
+
   const selectedManifesto = selectedExec ? resolveExecutiveManifesto(selectedExec) : null;
+  const selectedProgress = selectedManifesto
+    ? getManifestoProgress(selectedManifesto.pillars)
+    : null;
 
   return (
     <>
       <PageHeader
-        eyebrow="Leadership Blueprint"
+        eyebrow="Leadership Blueprint & Accountability"
         title="Executive Manifestos"
-        description="The vision, core pledges, and measurable action plans guiding every executive office in NACOS AKSU this session."
+        description="Published visions, action pledges, and live delivery progress from NACOS AKSU executives."
       />
 
       <section className="py-12 md:py-16">
@@ -209,13 +243,22 @@ const Manifestos = () => {
             <div className="flex justify-center py-20">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
+          ) : list.length === 0 ? (
+            <Card className="p-12 text-center border-dashed space-y-3">
+              <FileText className="h-10 w-10 mx-auto text-muted-foreground opacity-40" />
+              <h2 className="font-display text-xl font-bold">No manifestos published yet</h2>
+              <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                Executives can publish their manifesto and track completed pledges from{" "}
+                <span className="font-medium text-foreground">Dashboard → My Manifesto</span>.
+              </p>
+            </Card>
           ) : filtered.length === 0 ? (
             <Card className="p-12 text-center border-dashed text-muted-foreground">
-              No executive manifestos match your filter.
+              No published manifestos match your filter.
             </Card>
           ) : (
             <>
-              {/* Featured Top Leadership (President & Vice President) */}
+              {/* Featured Top Leadership */}
               {featuredTop.length > 0 && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
@@ -223,76 +266,92 @@ const Manifestos = () => {
                   </div>
                   <div className="grid lg:grid-cols-2 gap-6">
                     {featuredTop.map((exec) => {
-                      const m = resolveExecutiveManifesto(exec);
+                      const m = resolveExecutiveManifesto(exec)!;
+                      const prog = getManifestoProgress(m.pillars);
                       return (
                         <Card
                           key={exec.user_id}
                           className="p-6 md:p-7 border-border/80 shadow-card-soft hover:shadow-elegant transition-smooth flex flex-col justify-between bg-gradient-to-br from-card via-card to-accent-soft/20"
                         >
                           <div className="space-y-5">
-                            <div className="flex items-start justify-between gap-4">
-                              <div className="flex items-center gap-4 min-w-0">
-                                {exec.photo_url ? (
-                                  <img
-                                    src={exec.photo_url}
-                                    alt={exec.display_name ?? ""}
-                                    className="h-16 w-16 rounded-2xl object-cover border border-border shrink-0 shadow-sm"
+                            <div className="flex items-center gap-4 min-w-0">
+                              {exec.photo_url ? (
+                                <img
+                                  src={exec.photo_url}
+                                  alt={exec.display_name ?? ""}
+                                  className="h-16 w-16 rounded-2xl object-cover border border-border shrink-0 shadow-sm"
+                                />
+                              ) : (
+                                <div className="h-16 w-16 rounded-2xl gradient-hero text-primary-foreground flex items-center justify-center font-display text-xl font-bold shrink-0">
+                                  {initials(exec.display_name)}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <Badge className="bg-accent-soft text-primary border-0 text-[11px] font-semibold mb-1.5">
+                                  {exec.position}
+                                </Badge>
+                                <h2 className="font-display text-xl font-bold truncate">
+                                  {exec.display_name ?? "Executive"}
+                                </h2>
+                              </div>
+                            </div>
+
+                            {m.quote && (
+                              <blockquote className="relative rounded-xl bg-secondary/60 border border-border/60 p-4">
+                                <Quote className="h-4 w-4 text-accent mb-1.5" />
+                                <p className="text-sm font-medium italic text-foreground leading-relaxed">
+                                  "{m.quote}"
+                                </p>
+                              </blockquote>
+                            )}
+
+                            {m.vision && (
+                              <div>
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                                  Core Vision
+                                </div>
+                                <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
+                                  {m.vision}
+                                </p>
+                              </div>
+                            )}
+
+                            {prog.total > 0 && (
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between text-xs">
+                                  <span className="font-semibold uppercase tracking-wider text-muted-foreground text-[11px]">
+                                    Delivery Progress
+                                  </span>
+                                  <span className="font-semibold text-primary">
+                                    {prog.completed}/{prog.total} done ({prog.percent}%)
+                                  </span>
+                                </div>
+                                <div className="h-2 w-full rounded-full bg-secondary overflow-hidden">
+                                  <div
+                                    className="h-full bg-accent transition-all duration-300"
+                                    style={{ width: `${prog.percent}%` }}
                                   />
-                                ) : (
-                                  <div className="h-16 w-16 rounded-2xl gradient-hero text-primary-foreground flex items-center justify-center font-display text-xl font-bold shrink-0">
-                                    {initials(exec.display_name)}
-                                  </div>
-                                )}
-                                <div className="min-w-0">
-                                  <Badge className="bg-accent-soft text-primary border-0 text-[11px] font-semibold mb-1.5">
-                                    {exec.position}
-                                  </Badge>
-                                  <h2 className="font-display text-xl font-bold truncate">
-                                    {exec.display_name ?? "Executive"}
-                                  </h2>
+                                </div>
+                                <div className="grid gap-2 pt-1">
+                                  {m.pillars.slice(0, 3).map((pillar, idx) => (
+                                    <div
+                                      key={idx}
+                                      className="flex items-center justify-between gap-2.5 text-xs rounded-lg bg-background/80 border border-border/60 px-3 py-2"
+                                    >
+                                      <span className="font-medium text-foreground truncate">
+                                        {pillar.title}
+                                      </span>
+                                      <StatusBadge status={pillar.status} />
+                                    </div>
+                                  ))}
                                 </div>
                               </div>
-                            </div>
-
-                            <blockquote className="relative rounded-xl bg-secondary/60 border border-border/60 p-4">
-                              <Quote className="h-4 w-4 text-accent mb-1.5" />
-                              <p className="text-sm font-medium italic text-foreground leading-relaxed">
-                                "{m.quote}"
-                              </p>
-                            </blockquote>
-
-                            <div>
-                              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-                                Core Vision
-                              </div>
-                              <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
-                                {m.vision}
-                              </p>
-                            </div>
-
-                            <div className="space-y-2">
-                              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                Key Action Pillars
-                              </div>
-                              <div className="grid gap-2">
-                                {m.pillars.slice(0, 3).map((pillar, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="flex items-start gap-2.5 text-xs rounded-lg bg-background/80 border border-border/60 px-3 py-2"
-                                  >
-                                    <span className="font-mono font-bold text-accent shrink-0">
-                                      0{idx + 1}
-                                    </span>
-                                    <span className="font-medium text-foreground">{pillar.title}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
+                            )}
                           </div>
 
                           <div className="mt-6 pt-4 border-t border-border/60 flex items-center justify-between gap-2">
                             <span className="text-xs text-muted-foreground">
-                              {m.pillars.length} action {m.pillars.length === 1 ? "pillar" : "pillars"}
+                              {prog.total} {prog.total === 1 ? "pledge" : "pledges"}
                             </span>
                             <Button
                               type="button"
@@ -301,7 +360,7 @@ const Manifestos = () => {
                               onClick={() => openModal(exec)}
                               className="text-primary hover:text-accent font-semibold"
                             >
-                              Read Full Manifesto <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                              View Full Portfolio <ArrowRight className="h-3.5 w-3.5 ml-1" />
                             </Button>
                           </div>
                         </Card>
@@ -311,7 +370,7 @@ const Manifestos = () => {
                 </div>
               )}
 
-              {/* All Other Executive Manifestos */}
+              {/* Remaining Manifestos */}
               {remaining.length > 0 && (
                 <div className="space-y-4">
                   {featuredTop.length > 0 && (
@@ -321,7 +380,8 @@ const Manifestos = () => {
                   )}
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
                     {remaining.map((exec) => {
-                      const m = resolveExecutiveManifesto(exec);
+                      const m = resolveExecutiveManifesto(exec)!;
+                      const prog = getManifestoProgress(m.pillars);
                       return (
                         <Card
                           key={exec.user_id}
@@ -350,35 +410,39 @@ const Manifestos = () => {
                               </div>
                             </div>
 
-                            <p className="text-xs italic font-medium text-foreground/90 bg-secondary/50 rounded-lg px-3 py-2.5 border border-border/50 line-clamp-2">
-                              "{m.quote}"
-                            </p>
+                            {m.quote && (
+                              <p className="text-xs italic font-medium text-foreground/90 bg-secondary/50 rounded-lg px-3 py-2.5 border border-border/50 line-clamp-2">
+                                "{m.quote}"
+                              </p>
+                            )}
 
-                            <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
-                              {m.vision}
-                            </p>
+                            {m.vision && (
+                              <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
+                                {m.vision}
+                              </p>
+                            )}
 
-                            <div className="flex flex-wrap gap-1.5">
-                              {m.pillars.slice(0, 2).map((pillar, idx) => (
-                                <span
-                                  key={idx}
-                                  className="inline-flex items-center gap-1 rounded-full bg-accent-soft/70 text-primary px-2.5 py-0.5 text-[11px] font-medium"
-                                >
-                                  <FileText className="h-2.5 w-2.5" />
-                                  {pillar.title}
-                                </span>
-                              ))}
-                              {m.pillars.length > 2 && (
-                                <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-[11px] text-muted-foreground">
-                                  +{m.pillars.length - 2} more
-                                </span>
-                              )}
-                            </div>
+                            {prog.total > 0 && (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                                  <span>Progress</span>
+                                  <span className="font-semibold text-primary">
+                                    {prog.completed}/{prog.total} done
+                                  </span>
+                                </div>
+                                <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+                                  <div
+                                    className="h-full bg-accent transition-all duration-300"
+                                    style={{ width: `${prog.percent}%` }}
+                                  />
+                                </div>
+                              </div>
+                            )}
                           </div>
 
                           <div className="mt-5 pt-3.5 border-t border-border/60 flex items-center justify-between">
                             <span className="text-[11px] text-muted-foreground">
-                              {m.pillars.length} pillars
+                              {prog.total} {prog.total === 1 ? "pledge" : "pledges"}
                             </span>
                             <Button
                               type="button"
@@ -387,7 +451,7 @@ const Manifestos = () => {
                               onClick={() => openModal(exec)}
                               className="h-8 px-2.5 text-xs font-semibold text-primary hover:text-accent"
                             >
-                              Read Manifesto <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                              View Portfolio <ArrowRight className="h-3.5 w-3.5 ml-1" />
                             </Button>
                           </div>
                         </Card>
@@ -401,78 +465,115 @@ const Manifestos = () => {
         </div>
       </section>
 
-      {/* Full Manifesto Detail Dialog */}
+      {/* Full Manifesto & Portfolio Modal */}
       <Dialog open={!!selectedExec} onOpenChange={(open) => !open && closeModal()}>
         <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto p-6 md:p-8">
-          {selectedExec && selectedManifesto && (
+          {selectedExec && selectedManifesto && selectedProgress && (
             <div className="space-y-6">
               <DialogHeader>
-                <div className="flex items-center gap-4">
-                  {selectedExec.photo_url ? (
-                    <img
-                      src={selectedExec.photo_url}
-                      alt={selectedExec.display_name ?? ""}
-                      className="h-16 w-16 rounded-2xl object-cover border border-border shrink-0"
-                    />
-                  ) : (
-                    <div className="h-16 w-16 rounded-2xl gradient-hero text-primary-foreground flex items-center justify-center font-display text-xl font-bold shrink-0">
-                      {initials(selectedExec.display_name)}
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    {selectedExec.photo_url ? (
+                      <img
+                        src={selectedExec.photo_url}
+                        alt={selectedExec.display_name ?? ""}
+                        className="h-16 w-16 rounded-2xl object-cover border border-border shrink-0"
+                      />
+                    ) : (
+                      <div className="h-16 w-16 rounded-2xl gradient-hero text-primary-foreground flex items-center justify-center font-display text-xl font-bold shrink-0">
+                        {initials(selectedExec.display_name)}
+                      </div>
+                    )}
+                    <div>
+                      <Badge className="bg-accent-soft text-primary border-0 text-xs font-semibold mb-1">
+                        {selectedExec.position}
+                      </Badge>
+                      <DialogTitle className="font-display text-2xl font-bold">
+                        {selectedExec.display_name ?? "Executive"}
+                      </DialogTitle>
                     </div>
-                  )}
-                  <div>
-                    <Badge className="bg-accent-soft text-primary border-0 text-xs font-semibold mb-1">
-                      {selectedExec.position}
-                    </Badge>
-                    <DialogTitle className="font-display text-2xl font-bold">
-                      {selectedExec.display_name ?? "Executive"}
-                    </DialogTitle>
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copyPortfolioLink(selectedExec.user_id)}
+                    className="rounded-full"
+                  >
+                    <Share2 className="h-3.5 w-3.5 mr-1.5" /> Share Portfolio
+                  </Button>
                 </div>
               </DialogHeader>
 
-              <blockquote className="rounded-xl gradient-hero text-primary-foreground p-5 relative overflow-hidden">
-                <Quote className="h-5 w-5 text-accent mb-2" />
-                <p className="text-base font-medium italic leading-relaxed">
-                  "{selectedManifesto.quote}"
-                </p>
-              </blockquote>
+              {selectedManifesto.quote && (
+                <blockquote className="rounded-xl gradient-hero text-primary-foreground p-5">
+                  <Quote className="h-5 w-5 text-accent mb-2" />
+                  <p className="text-base font-medium italic leading-relaxed">
+                    "{selectedManifesto.quote}"
+                  </p>
+                </blockquote>
+              )}
 
-              <div className="space-y-2">
-                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-muted-foreground">
-                  Vision Statement
-                </h3>
-                <p className="text-sm md:text-base text-foreground leading-relaxed">
-                  {selectedManifesto.vision}
-                </p>
-              </div>
-
-              <div className="space-y-3">
-                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-muted-foreground">
-                  Action Plan &amp; Pillars
-                </h3>
-                <div className="space-y-3">
-                  {selectedManifesto.pillars.map((pillar, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-xl border border-border bg-secondary/35 p-4 flex items-start gap-3.5"
-                    >
-                      <div className="h-7 w-7 rounded-lg bg-primary text-primary-foreground font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                        {String(idx + 1).padStart(2, "0")}
-                      </div>
-                      <div>
-                        <h4 className="font-display font-semibold text-sm text-foreground">
-                          {pillar.title}
-                        </h4>
-                        {pillar.description && (
-                          <p className="text-xs md:text-sm text-muted-foreground mt-1 leading-relaxed">
-                            {pillar.description}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+              {selectedManifesto.vision && (
+                <div className="space-y-2">
+                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                    Vision Statement
+                  </h3>
+                  <p className="text-sm md:text-base text-foreground leading-relaxed whitespace-pre-wrap">
+                    {selectedManifesto.vision}
+                  </p>
                 </div>
-              </div>
+              )}
+
+              {selectedProgress.total > 0 && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-display text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                      Pledges &amp; Delivery Tracker
+                    </h3>
+                    <span className="text-xs font-semibold text-primary">
+                      {selectedProgress.completed} Done • {selectedProgress.inProgress} In Progress •{" "}
+                      {selectedProgress.planned} Planned ({selectedProgress.percent}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-secondary overflow-hidden">
+                    <div
+                      className="h-full bg-accent transition-all duration-300"
+                      style={{ width: `${selectedProgress.percent}%` }}
+                    />
+                  </div>
+                  <div className="space-y-3 pt-1">
+                    {selectedManifesto.pillars.map((pillar, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-border bg-secondary/35 p-4 flex items-start gap-3.5"
+                      >
+                        <div className="h-7 w-7 rounded-lg bg-primary text-primary-foreground font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                          {String(idx + 1).padStart(2, "0")}
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h4 className="font-display font-semibold text-sm text-foreground">
+                              {pillar.title}
+                            </h4>
+                            <StatusBadge status={pillar.status} />
+                          </div>
+                          {pillar.description && (
+                            <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">
+                              {pillar.description}
+                            </p>
+                          )}
+                          {pillar.impact && (
+                            <p className="text-xs text-primary font-medium pt-1">
+                              Impact: {pillar.impact}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {(selectedExec.email_public ||
                 selectedExec.whatsapp ||

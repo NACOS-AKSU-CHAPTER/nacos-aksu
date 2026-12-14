@@ -5,20 +5,11 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { supabase } from "@/integrations/supabase/client";
-
-interface ExecProfile {
-  user_id: string;
-  display_name: string | null;
-  bio: string | null;
-  position: string | null;
-  photo_url: string | null;
-  email_public: string | null;
-  whatsapp: string | null;
-  twitter: string | null;
-  linkedin: string | null;
-  instagram: string | null;
-  display_order: number;
-}
+import {
+  resolveExecutiveManifesto,
+  sortExecutives,
+  type ExecutiveWithManifesto,
+} from "@/lib/manifestos";
 
 const initials = (name: string | null) =>
   (name ?? "?")
@@ -29,59 +20,28 @@ const initials = (name: string | null) =>
     .join("")
     .toUpperCase();
 
-const getPositionRank = (position: string | null): number => {
-  if (!position) return 99;
-  const pos = position.toLowerCase().trim();
-  
-  if (pos === "president") return 1;
-  if (pos.includes("vice president")) return 2;
-  if (pos.includes("stakeholder") || pos.includes("chairman")) return 3;
-  if (pos.includes("software") || pos.includes("technology") || pos.includes("tech")) return 4;
-  if (pos.includes("general secretary") || pos === "secretary") return 5;
-  if (pos.includes("assistant general secretary") || pos.includes("assistant secretary")) return 6;
-  if (pos.includes("financial secretary")) return 7;
-  if (pos.includes("treasurer")) return 8;
-  if (pos.includes("p.r.o") || pos.includes("pro") || pos.includes("public relations") || pos.includes("information") || pos.includes("publicity")) return 9;
-  if (pos.includes("welfare")) return 10;
-  if (pos.includes("social")) return 11;
-  if (pos.includes("sports")) return 12;
-  
-  return 20; // other positions
-};
-
-const sortExecutives = (a: ExecProfile, b: ExecProfile) => {
-  const rankA = getPositionRank(a.position);
-  const rankB = getPositionRank(b.position);
-  
-  if (rankA !== rankB) {
-    return rankA - rankB;
-  }
-  
-  if (a.display_order !== b.display_order) {
-    return a.display_order - b.display_order;
-  }
-  
-  const nameA = a.display_name ?? "";
-  const nameB = b.display_name ?? "";
-  return nameA.localeCompare(nameB);
-};
-
 const Executives = () => {
-  const [list, setList] = useState<ExecProfile[]>([]);
+  const [list, setList] = useState<ExecutiveWithManifesto[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     document.title = "Executives — NACOS AKSU";
-    supabase
-      .from("profiles")
-      .select("user_id, display_name, bio, position, photo_url, email_public, whatsapp, twitter, linkedin, instagram, display_order")
-      .eq("is_approved", true)
-      .not("position", "is", null)
-      .then(({ data }) => {
-        const sorted = ((data ?? []) as ExecProfile[]).sort(sortExecutives);
-        setList(sorted);
-        setLoading(false);
-      });
+    (async () => {
+      const fullRes = await supabase
+        .from("profiles")
+        .select(
+          "user_id, display_name, bio, position, photo_url, email_public, whatsapp, twitter, linkedin, instagram, display_order, manifesto_quote, manifesto_vision, manifesto_pillars"
+        )
+        .eq("is_approved", true)
+        .not("position", "is", null);
+
+      const data = fullRes.error
+        ? []
+        : ((fullRes.data ?? []) as unknown as ExecutiveWithManifesto[]);
+
+      setList(data.sort(sortExecutives));
+      setLoading(false);
+    })();
   }, []);
 
   return (
@@ -141,13 +101,15 @@ const Executives = () => {
                       </Button>
                     )}
                   </div>
-                  <div className="mt-4 pt-3 border-t border-border/60">
-                    <Button asChild variant="ghost" size="sm" className="text-xs font-semibold text-primary hover:text-accent">
-                      <Link to={`/executives/manifestos?exec=${e.user_id}`}>
-                        <FileText className="h-3.5 w-3.5 mr-1.5" /> View Manifesto
-                      </Link>
-                    </Button>
-                  </div>
+                  {resolveExecutiveManifesto(e) && (
+                    <div className="mt-4 pt-3 border-t border-border/60">
+                      <Button asChild variant="ghost" size="sm" className="text-xs font-semibold text-primary hover:text-accent">
+                        <Link to={`/executives/manifestos?exec=${e.user_id}`}>
+                          <FileText className="h-3.5 w-3.5 mr-1.5" /> View Manifesto &amp; Portfolio
+                        </Link>
+                      </Button>
+                    </div>
+                  )}
                 </Card>
               ))}
             </div>

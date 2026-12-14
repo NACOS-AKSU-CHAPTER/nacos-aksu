@@ -42,6 +42,7 @@ const DashSuggestions = lazy(() => import("./pages/dashboard/Suggestions.tsx"));
 const DashSignups = lazy(() => import("./pages/dashboard/Signups.tsx"));
 const DashUsers = lazy(() => import("./pages/dashboard/Users.tsx"));
 const DashMyProfile = lazy(() => import("./pages/dashboard/MyProfile.tsx"));
+const DashMyManifesto = lazy(() => import("./pages/dashboard/MyManifesto.tsx"));
 const DashPositions = lazy(() => import("./pages/dashboard/Positions.tsx"));
 const DashQuizzes = lazy(() => import("./pages/dashboard/Quizzes.tsx"));
 const DashProjects = lazy(() => import("./pages/dashboard/Projects.tsx"));
@@ -98,6 +99,7 @@ const AppContent = () => {
           >
             <Route index element={<DashOverview />} />
             <Route path="profile" element={<DashMyProfile />} />
+            <Route path="manifesto" element={<DashMyManifesto />} />
             <Route path="positions" element={<ProtectedRoute requireRoles={["admin"]}><DashPositions /></ProtectedRoute>} />
             <Route path="executives" element={<ProtectedRoute requireRoles={["admin", "exec"]}><DashExecutives /></ProtectedRoute>} />
             <Route path="courses" element={<ProtectedRoute requireRoles={["admin", "exec", "course_rep"]}><DashCourses /></ProtectedRoute>} />
