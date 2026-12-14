@@ -7,8 +7,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { invokeNacosAssistant } from "@/lib/assistant";
 import { toast } from "sonner";
-import { Loader2, Plus, Pencil, Trash2, BookOpen, HelpCircle, Check, Circle } from "lucide-react";
+import { Loader2, Plus, Pencil, Trash2, BookOpen, HelpCircle, Check, Circle, Sparkles } from "lucide-react";
 
 interface Course {
   id: string;
@@ -47,6 +49,11 @@ export const ManageQuizzes = () => {
   // Quiz Modal State
   const [quizOpen, setQuizOpen] = useState(false);
   const [editingQuiz, setEditingQuiz] = useState<Partial<Quiz>>({});
+  const [aiGenerate, setAiGenerate] = useState(true);
+  const [aiQuestionCount, setAiQuestionCount] = useState("5");
+  const [aiNotes, setAiNotes] = useState("");
+  const [aiVerbatim, setAiVerbatim] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
 
   // Question Management State
   const [selectedQuiz, setSelectedQuiz] = useState<Quiz | null>(null);
@@ -87,6 +94,64 @@ export const ManageQuizzes = () => {
     }
   };
 
+  const generateAndInsertQuestions = async (
+    quizId: string,
+    courseId: string,
+    quizTitle: string,
+    count: number,
+    notes?: string,
+    verbatim?: boolean,
+    startOrder = 0
+  ) => {
+    const res = await invokeNacosAssistant({
+      mode: "study_quiz",
+      courseId,
+      customNotes: notes?.trim() || undefined,
+      verbatimMode: verbatim,
+      realWorldScenarios: true,
+      messages: [
+        {
+          role: "user",
+          content: `Generate ${count} exam-style multiple-choice questions for the quiz "${quizTitle}". Each question must have 4 distinct options and a valid correctIndex (0-3).`,
+        },
+      ],
+    });
+
+    if (res.error || !res.data || !("questions" in res.data) || res.data.questions.length === 0) {
+      throw new Error(res.error || "AI could not generate questions for this course.");
+    }
+
+    const generated = res.data.questions;
+    for (let i = 0; i < generated.length; i++) {
+      const q = generated[i];
+      const { data: qRow, error: qErr } = await supabase
+        .from("quiz_questions")
+        .insert({
+          quiz_id: quizId,
+          question_text: q.question,
+          points: 1,
+          display_order: startOrder + i,
+        })
+        .select("id")
+        .single();
+
+      if (qErr) throw qErr;
+
+      const optPayloads = (q.options ?? []).slice(0, 4).map((optText, optIdx) => ({
+        question_id: qRow.id,
+        option_text: optText,
+        is_correct: optIdx === q.correctIndex,
+      }));
+
+      if (optPayloads.length > 0) {
+        const { error: optErr } = await supabase.from("quiz_options").insert(optPayloads);
+        if (optErr) throw optErr;
+      }
+    }
+
+    return generated.length;
+  };
+
   const saveQuiz = async () => {
     if (!editingQuiz.title || !editingQuiz.course_id) {
       toast.error("Title and course are required");
@@ -106,18 +171,66 @@ export const ManageQuizzes = () => {
         if (error) throw error;
         toast.success("Quiz updated");
       } else {
-        const { error } = await supabase.from("quizzes").insert(payload);
+        const { data: created, error } = await supabase
+          .from("quizzes")
+          .insert(payload)
+          .select("id, course_id, title, description, courses(id, code, title)")
+          .single();
         if (error) throw error;
+
+        if (aiGenerate && created) {
+          const count = Number(aiQuestionCount) || 5;
+          const added = await generateAndInsertQuestions(
+            created.id,
+            created.course_id,
+            created.title,
+            count,
+            aiNotes,
+            aiVerbatim,
+            0
+          );
+          toast.success(`Quiz created with ${added} AI-generated questions`);
+          setQuizOpen(false);
+          setEditingQuiz({});
+          setAiNotes("");
+          await loadData();
+          openManageQuestions(created as unknown as Quiz);
+          return;
+        }
+
         toast.success("Quiz created");
       }
 
       setQuizOpen(false);
       setEditingQuiz({});
+      setAiNotes("");
       loadData();
     } catch (e: any) {
       toast.error(e.message || "Failed to save quiz");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleGenerateMoreQuestions = async () => {
+    if (!selectedQuiz) return;
+    setAiBusy(true);
+    try {
+      const added = await generateAndInsertQuestions(
+        selectedQuiz.id,
+        selectedQuiz.course_id,
+        selectedQuiz.title,
+        5,
+        undefined,
+        false,
+        questions.length
+      );
+      toast.success(`Added ${added} AI-generated questions`);
+      openManageQuestions(selectedQuiz);
+    } catch (e: any) {
+      toast.error(e.message || "Failed to generate questions with AI");
+    } finally {
+      setAiBusy(false);
     }
   };
 
@@ -321,9 +434,15 @@ export const ManageQuizzes = () => {
                 <h2 className="text-xl font-display font-semibold">Questions for {selectedQuiz.title}</h2>
                 <p className="text-xs text-muted-foreground">Course: {selectedQuiz.courses?.code} — {selectedQuiz.courses?.title}</p>
               </div>
-              <Button size="sm" onClick={openAddQuestion} variant="hero">
-                <Plus className="h-4 w-4 mr-1" /> Add Question
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={handleGenerateMoreQuestions} disabled={aiBusy}>
+                  {aiBusy ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Sparkles className="h-4 w-4 mr-1 text-accent" />}
+                  Generate with AI
+                </Button>
+                <Button size="sm" onClick={openAddQuestion} variant="hero">
+                  <Plus className="h-4 w-4 mr-1" /> Add Question
+                </Button>
+              </div>
             </div>
 
             {questionsLoading ? (
@@ -403,11 +522,64 @@ export const ManageQuizzes = () => {
                 </SelectContent>
               </Select>
             </div>
+
+            {!editingQuiz.id && (
+              <div className="rounded-xl border border-border bg-secondary/30 p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <Label htmlFor="ai-quiz-toggle" className="text-sm font-medium flex items-center gap-1.5 cursor-pointer">
+                      <Sparkles className="h-3.5 w-3.5 text-accent" />
+                      Generate Questions with AI
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Uses the selected course &amp; uploaded materials automatically
+                    </p>
+                  </div>
+                  <Switch id="ai-quiz-toggle" checked={aiGenerate} onCheckedChange={setAiGenerate} />
+                </div>
+
+                {aiGenerate && (
+                  <div className="space-y-3 pt-2 border-t border-border/60">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="ai-count" className="text-xs">Questions</Label>
+                        <Select value={aiQuestionCount} onValueChange={setAiQuestionCount}>
+                          <SelectTrigger id="ai-count" className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="5">5 questions</SelectItem>
+                            <SelectItem value="8">8 questions</SelectItem>
+                            <SelectItem value="10">10 questions</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex items-end justify-between gap-2 pb-1">
+                        <Label htmlFor="ai-verbatim" className="text-xs cursor-pointer">Verbatim Mode</Label>
+                        <Switch id="ai-verbatim" checked={aiVerbatim} onCheckedChange={setAiVerbatim} />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ai-notes" className="text-xs">Focus Topic / Notes (optional)</Label>
+                      <Textarea
+                        id="ai-notes"
+                        rows={2}
+                        placeholder="Paste handout notes or specify topics to focus on..."
+                        value={aiNotes}
+                        onChange={(e) => setAiNotes(e.target.value)}
+                        className="text-xs resize-none"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setQuizOpen(false)}>Cancel</Button>
             <Button variant="hero" onClick={saveQuiz} disabled={busy}>
-              {busy && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />} Save Quiz
+              {busy && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
+              {!editingQuiz.id && aiGenerate ? "Create & Generate with AI" : "Save Quiz"}
             </Button>
           </DialogFooter>
         </DialogContent>

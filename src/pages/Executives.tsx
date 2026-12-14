@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Mail, Linkedin, Twitter, Instagram, MessageCircle, Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Mail, Linkedin, Twitter, Instagram, MessageCircle, Loader2, FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -139,6 +140,13 @@ const Executives = () => {
                         <a href={e.instagram} target="_blank" rel="noreferrer" aria-label="Instagram"><Instagram className="h-4 w-4" /></a>
                       </Button>
                     )}
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-border/60">
+                    <Button asChild variant="ghost" size="sm" className="text-xs font-semibold text-primary hover:text-accent">
+                      <Link to={`/executives/manifestos?exec=${e.user_id}`}>
+                        <FileText className="h-3.5 w-3.5 mr-1.5" /> View Manifesto
+                      </Link>
+                    </Button>
                   </div>
                 </Card>
               ))}

@@ -13,6 +13,7 @@ import Index from "./pages/Index.tsx";
 
 const About = lazy(() => import("./pages/About.tsx"));
 const Executives = lazy(() => import("./pages/Executives.tsx"));
+const Manifestos = lazy(() => import("./pages/Manifestos.tsx"));
 const Studies = lazy(() => import("./pages/Studies.tsx"));
 const Events = lazy(() => import("./pages/Events.tsx"));
 const NewsDetail = lazy(() => import("./pages/NewsDetail.tsx"));
@@ -72,6 +73,7 @@ const AppContent = () => {
             <Route path="/" element={<Index />} />
             <Route path="/about" element={<About />} />
             <Route path="/executives" element={<Executives />} />
+            <Route path="/executives/manifestos" element={<Manifestos />} />
             <Route path="/studies" element={<Studies />} />
             <Route path="/archive" element={<Archive />} />
             <Route path="/archive/results" element={<ArchiveResults />} />

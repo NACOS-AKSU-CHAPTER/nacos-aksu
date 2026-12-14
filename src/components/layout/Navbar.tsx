@@ -1,16 +1,45 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { ArrowRight, LayoutDashboard, LogIn, Menu, X } from "lucide-react";
+import { ArrowRight, ChevronDown, FileText, LayoutDashboard, LogIn, Menu, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 
-const navItems = [
+interface NavChild {
+  to: string;
+  label: string;
+  desc: string;
+  icon: typeof Users;
+}
+
+interface NavItem {
+  to: string;
+  label: string;
+  children?: NavChild[];
+}
+
+const navItems: NavItem[] = [
   { to: "/", label: "Home" },
   { to: "/about", label: "About" },
-  { to: "/executives", label: "Executives" },
+  {
+    to: "/executives",
+    label: "Executives",
+    children: [
+      {
+        to: "/executives",
+        label: "Executive Board",
+        desc: "Meet the current leadership team",
+        icon: Users,
+      },
+      {
+        to: "/executives/manifestos",
+        label: "Executive Manifestos",
+        desc: "Vision, pledges & action plans",
+        icon: FileText,
+      },
+    ],
+  },
   { to: "/studies", label: "Studies" },
-  { to: "/archive", label: "Archive" },
   { to: "/events", label: "Events & News" },
   { to: "/gallery", label: "Gallery" },
   { to: "/contact", label: "Contact" },
@@ -18,6 +47,7 @@ const navItems = [
 
 export const Navbar = () => {
   const [open, setOpen] = useState(false);
+  const [execMenuOpen, setExecMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [indicator, setIndicator] = useState<{ left: number; width: number; visible: boolean }>({
     left: 0,
@@ -26,7 +56,8 @@ export const Navbar = () => {
   });
 
   const navRef = useRef<HTMLElement | null>(null);
-  const linkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const linkRefs = useRef<Record<string, HTMLElement | null>>({});
+  const execCloseTimer = useRef<number | null>(null);
   const location = useLocation();
   const { user } = useAuth();
 
@@ -67,16 +98,29 @@ export const Navbar = () => {
 
   useEffect(() => {
     setOpen(false);
+    setExecMenuOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        setExecMenuOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, []);
+
+  const openExecDropdown = () => {
+    if (execCloseTimer.current) window.clearTimeout(execCloseTimer.current);
+    setExecMenuOpen(true);
+  };
+
+  const scheduleCloseExecDropdown = () => {
+    if (execCloseTimer.current) window.clearTimeout(execCloseTimer.current);
+    execCloseTimer.current = window.setTimeout(() => setExecMenuOpen(false), 140);
+  };
 
   return (
     <header
@@ -120,26 +164,106 @@ export const Navbar = () => {
               width: `${indicator.width}px`,
             }}
           />
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === "/"}
-              ref={(el) => {
-                linkRefs.current[item.to] = el;
-              }}
-              className={({ isActive }) =>
-                cn(
-                  "relative z-10 px-3.5 py-1.5 text-sm font-medium rounded-full transition-colors duration-200",
-                  isActive
-                    ? "text-primary font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                )
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
+          {navItems.map((item) => {
+            if (item.children) {
+              const isExecActive = location.pathname.startsWith(item.to);
+              return (
+                <div
+                  key={item.to}
+                  ref={(el) => {
+                    linkRefs.current[item.to] = el;
+                  }}
+                  className="relative z-10"
+                  onMouseEnter={openExecDropdown}
+                  onMouseLeave={scheduleCloseExecDropdown}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={execMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setExecMenuOpen((prev) => !prev)}
+                    className={cn(
+                      "inline-flex items-center gap-1 px-3.5 py-1.5 text-sm font-medium rounded-full transition-colors duration-200",
+                      isExecActive
+                        ? "text-primary font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {item.label}
+                    <ChevronDown
+                      className={cn(
+                        "h-3.5 w-3.5 transition-transform duration-200",
+                        execMenuOpen && "rotate-180"
+                      )}
+                    />
+                  </button>
+
+                  {execMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute left-0 top-full mt-2.5 w-64 rounded-2xl border border-border bg-background/95 backdrop-blur-lg p-2 shadow-xl animate-page-enter"
+                    >
+                      {item.children.map((sub) => {
+                        const subActive = location.pathname === sub.to;
+                        return (
+                          <Link
+                            key={sub.to}
+                            to={sub.to}
+                            role="menuitem"
+                            onClick={() => setExecMenuOpen(false)}
+                            className={cn(
+                              "flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                              subActive
+                                ? "bg-accent-soft text-primary"
+                                : "hover:bg-secondary/80 text-foreground"
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                "h-8 w-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5",
+                                subActive
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-secondary text-accent"
+                              )}
+                            >
+                              <sub.icon className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold leading-tight">{sub.label}</div>
+                              <div className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                                {sub.desc}
+                              </div>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === "/"}
+                ref={(el) => {
+                  linkRefs.current[item.to] = el;
+                }}
+                className={({ isActive }) =>
+                  cn(
+                    "relative z-10 px-3.5 py-1.5 text-sm font-medium rounded-full transition-colors duration-200",
+                    isActive
+                      ? "text-primary font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                  )
+                }
+              >
+                {item.label}
+              </NavLink>
+            );
+          })}
         </nav>
 
         <div className="hidden lg:flex items-center gap-2 shrink-0">
@@ -190,24 +314,57 @@ export const Navbar = () => {
             aria-label="Mobile navigation"
             className="container mx-auto container-px py-4 flex flex-col gap-1"
           >
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === "/"}
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  cn(
-                    "px-3.5 py-2.5 text-sm font-medium rounded-lg transition-colors duration-200",
-                    isActive
-                      ? "text-primary bg-accent-soft font-semibold"
-                      : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                  )
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
+            {navItems.map((item) => {
+              if (item.children) {
+                return (
+                  <div key={item.to} className="space-y-1">
+                    <div className="px-3.5 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      {item.label}
+                    </div>
+                    <div className="pl-3 space-y-1">
+                      {item.children.map((sub) => (
+                        <NavLink
+                          key={sub.to}
+                          to={sub.to}
+                          end
+                          onClick={() => setOpen(false)}
+                          className={({ isActive }) =>
+                            cn(
+                              "flex items-center gap-2.5 px-3.5 py-2 text-sm font-medium rounded-lg transition-colors duration-200",
+                              isActive
+                                ? "text-primary bg-accent-soft font-semibold"
+                                : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                            )
+                          }
+                        >
+                          <sub.icon className="h-4 w-4 shrink-0" />
+                          <span>{sub.label}</span>
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === "/"}
+                  onClick={() => setOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      "px-3.5 py-2.5 text-sm font-medium rounded-lg transition-colors duration-200",
+                      isActive
+                        ? "text-primary bg-accent-soft font-semibold"
+                        : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                    )
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              );
+            })}
 
             <div className="my-2 border-t border-border/60" />
 

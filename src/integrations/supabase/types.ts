@@ -445,6 +445,9 @@ export type Database = {
           instagram: string | null
           is_approved: boolean
           linkedin: string | null
+          manifesto_pillars: Json
+          manifesto_quote: string | null
+          manifesto_vision: string | null
           photo_url: string | null
           position: string | null
           twitter: string | null
@@ -465,6 +468,9 @@ export type Database = {
           instagram?: string | null
           is_approved?: boolean
           linkedin?: string | null
+          manifesto_pillars?: Json
+          manifesto_quote?: string | null
+          manifesto_vision?: string | null
           photo_url?: string | null
           position?: string | null
           twitter?: string | null
@@ -485,6 +491,9 @@ export type Database = {
           instagram?: string | null
           is_approved?: boolean
           linkedin?: string | null
+          manifesto_pillars?: Json
+          manifesto_quote?: string | null
+          manifesto_vision?: string | null
           photo_url?: string | null
           position?: string | null
           twitter?: string | null
