@@ -16,6 +16,7 @@ import {
   Award,
   FolderArchive,
   ArrowLeft,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -76,6 +77,7 @@ export const DashboardSidebar = () => {
       items: [
         { title: "Courses", url: "/dashboard/courses", icon: BookOpen, show: canAccessCourses },
         { title: "Quizzes", url: "/dashboard/quizzes", icon: Award, show: true },
+        { title: "AI Study Tutor", url: "/assistant", icon: Sparkles, show: true },
         { title: "Materials", url: "/dashboard/materials", icon: FileText, show: canAccessMaterials },
         { title: "Project Archive", url: "/dashboard/projects", icon: FolderArchive, show: canAccessArchive },
       ],

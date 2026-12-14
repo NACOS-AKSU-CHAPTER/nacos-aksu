@@ -3,6 +3,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "./DashboardSidebar";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { FloatingAssistant } from "@/components/assistant/FloatingAssistant";
 import { LogOut } from "lucide-react";
 
 export const DashboardLayout = () => {
@@ -80,6 +81,7 @@ export const DashboardLayout = () => {
           </main>
         </div>
       </div>
+      <FloatingAssistant />
     </SidebarProvider>
   );
 };
